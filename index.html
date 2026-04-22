@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <title>Chat Seguro - Violencia Digital</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+    .container { max-width: 900px; margin: 0 auto; background: white; border-radius: 15px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); overflow: hidden; display: flex; flex-direction: column; height: 90vh; }
+    header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; text-align: center; }
+    header h1 { font-size: 24px; margin-bottom: 5px; }
+    header p { font-size: 12px; opacity: 0.9; }
+    #chat { flex: 1; overflow-y: auto; padding: 20px; background: #f8f9fa; }
+    .message { margin: 12px 0; padding: 12px; border-radius: 8px; max-width: 85%; word-wrap: break-word; animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .user { background: #667eea; color: white; margin-left: auto; text-align: right; }
+    .bot { background: #e9ecef; color: #333; margin-right: auto; }
+    .bot-info { font-size: 13px; color: #666; font-weight: bold; margin-bottom: 8px; }
+    .bot-text { margin-bottom: 8px; line-height: 1.5; }
+    .solution-list { background: #f0f7ff; border-left: 4px solid #667eea; padding: 10px; margin: 8px 0; border-radius: 4px; }
+    .solution-list li { margin-left: 20px; margin-top: 5px; }
+    .legal-section { background: #fff3cd; border-left: 4px solid #ffc107; padding: 10px; margin: 8px 0; border-radius: 4px; font-size: 12px; }
+    .legal-section strong { color: #856404; }
+    .crisis-alert { background: #f8d7da; border: 2px solid #f5c6cb; padding: 12px; margin: 8px 0; border-radius: 4px; color: #721c24; }
+    .crisis-alert strong { color: #721c24; }
+    .risk-low { border-left: 5px solid #28a745; }
+    .risk-medium { border-left: 5px solid #ffc107; }
+    .risk-high { border-left: 5px solid #dc3545; }
+    #input-area { padding: 15px; background: white; border-top: 1px solid #ddd; display: flex; gap: 10px; }
+    #input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; }
+    button { padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+    button:hover { background: #764ba2; }
+    .timestamp { font-size: 11px; opacity: 0.7; }
+    .category-tag { display: inline-block; background: #667eea; color: white; padding: 2px 8px; border-radius: 3px; font-size: 11px; margin-bottom: 8px; }
+    .emergency-btn { background: #dc3545; padding: 8px 12px; font-size: 12px; }
+    @media (max-width: 600px) { 
+      .message { max-width: 95%; } 
+      header h1 { font-size: 18px; }
+      #input { font-size: 14px; }
+    }
+    .scroll-hint { text-align: center; color: #999; font-size: 12px; padding: 10px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>🛡️ Chat Seguro</h1>
+    <p>Asesoramiento en violencia digital - Descubre tus derechos y soluciones</p>
+  </header>
+
+  <div id="chat"></div>
+
+  <div id="input-area">
+    <input id="input" placeholder="Cuéntame qué te está pasando..." maxlength="300">
+    <button id="sendBtn">Enviar</button>
+  </div>
+</div>
+
+<script>
+const problemCategories = {
+  amenazas: {
+    keywords: ['amenaza', 'amenazando', 'voy a matar', 'lastimarme', 'daño', 'chantaje', 'extorsión', 'dinero', 'fotos', 'publicar', 'saben donde', 'vivo', 'obligar'],
+    title: 'AMENAZAS Y EXTORSIÓN',
+    risk: 'high'
+  },
+  acoso: {
+    keywords: ['insultan', 'ofensivo', 'burla', 'atacan', 'comentarios', 'molestan', 'ciberbullying', 'humillan', 'excluyen', 'constantemente'],
+    title: 'ACOSO DIGITAL (CIBERBULLYING)',
+    risk: 'high'
+  },
+  hackeo: {
+    keywords: ['hackea', 'cuenta', 'contraseña', 'robaron', 'información', 'suplantación', 'identidad', 'perfil', 'acceso'],
+    title: 'ROBO O HACKEO',
+    risk: 'high'
+  },
+  grooming: {
+    keywords: ['adulto', 'escribe', 'fotos personales', 'mayor', 'incómoda', 'presionan', 'enviar fotos', 'secreto'],
+    title: 'GROOMING (ADULTO ENGAÑANDO MENORES)',
+    risk: 'critical'
+  },
+  contenido_intimo: {
+    keywords: ['fotos', 'compartieron', 'sin permiso', 'contenido privado', 'difundieron', 'exponen', 'imágenes', 'humillando'],
+    title: 'DIFUSIÓN DE CONTENIDO ÍNTIMO',
+    risk: 'high'
+  },
+  manipulacion: {
+    keywords: ['obligan', 'culpable', 'manipulan', 'controlan', 'presionan', 'emocionalmente'],
+    title: 'MANIPULACIÓN Y PRESIÓN PSICOLÓGICA',
+    risk: 'medium'
+  },
+  peligro_grave: {
+    keywords: ['miedo', 'peligro', 'siguen', 'vida real', 'seguro', 'secuestrar', 'alguien quiere hacerme daño'],
+    title: 'SITUACIÓN DE PELIGRO GRAVE',
+    risk: 'critical'
+  },
+  crisis: {
+    keywords: ['mal', 'no quiero', 'seguir', 'sin salida', 'desesperado', 'no sé qué hacer', 'nadie me entiende', 'suicidia'],
+    title: 'CRISIS EMOCIONAL',
+    risk: 'critical'
+  },
+  dudas_legales: {
+    keywords: ['acoso', 'denunciar', 'delito', 'ley', 'reporto', 'privacidad', 'seguro', 'protego', 'hackeen', 'configuro'],
+    title: 'DUDAS LEGALES Y AYUDA',
+    risk: 'low'
+  }
+};
+
+const solutions = {
+  amenazas: [
+    '✋ Bloquea a la persona en todas las redes sociales',
+    '📸 Guarda capturas de pantalla de las amenazas como evidencia',
+    '💾 Descarga conversaciones completas',
+    '🚨 Reporta los mensajes directamente a la plataforma',
+    '⚠️ No respondas a las amenazas',
+    '👨‍👩‍👧 Cuenta a un adulto de confianza (padres, profesor, orientador)',
+    '🏢 Si es extorsión económica, NO pagues',
+    '📞 Contacta a la Policía Nacional (091) o Guardia Civil (062)',
+    '⚖️ Presenta denuncia en juzgado por amenazas, extorsión o chantaje',
+    '💻 Considera cambiar contraseñas y número de teléfono'
+  ],
+  acoso: [
+    '✋ Bloquea al acosador en todas las plataformas',
+    '👥 Ajusta privacidad a "solo amigos"',
+    '🔕 Desactiva notificaciones de ese usuario',
+    '📸 Guarda evidencia (capturas, comentarios)',
+    '⚠️ No respondas ni hagas "bullying de vuelta"',
+    '👨‍👩‍👧 Reporta a padres, profesores o orientador escolar',
+    '🚀 Reporta a la plataforma (Facebook, Instagram, TikTok, etc.)',
+    '📞 Si el acoso es sistemático, denuncia a Policía (091)',
+    '💬 Busca apoyo de amigos de confianza',
+    '🎯 Considera cambiar usuario o crear perfil privado'
+  ],
+  hackeo: [
+    '🔒 Cambia contraseña inmediatamente (desde otro dispositivo)',
+    '🔑 Habilita autenticación de dos factores (2FA)',
+    '📧 Verifica tu correo de recuperación está actualizado',
+    '📱 Revisa dispositivos conectados y desconecta los sospechosos',
+    '💾 Descarga tu información antes de perder acceso',
+    '🚨 Reporta la cuenta hackeada a la plataforma',
+    '👨‍👩‍👧 Avisa a contactos sobre posibles mensajes fraudulentos',
+    '📞 Llama a la policía (091) por usurpación de identidad',
+    '🛡️ Usa gestor de contraseñas (Bitwarden, 1Password)',
+    '⚠️ No descargues archivos de fuentes desconocidas'
+  ],
+  grooming: [
+    '✋ BLOQUEA INMEDIATAMENTE sin responder más',
+    '📸 Guarda todas las conversaciones como evidencia',
+    '❌ NO envíes fotos ni información personal',
+    '🚫 NO creas que "es un juego" o que es tu "amigo"',
+    '👨‍👩‍👧 CUÉNTALO A UN ADULTO DE CONFIANZA (padres, profesor)',
+    '🏥 Acude a orientador escolar si necesitas apoyo',
+    '📞 Denuncia a la Policía Nacional (091) o línea ANAR 900 20 20 10',
+    '⚖️ Los adultos que hacen esto cometen delito (corrupción de menores)',
+    '💪 Recuerda: NO ES TU CULPA',
+    '🆘 Si necesitas ayuda emocional: Teléfono de la Esperanza 717 003 717'
+  ],
+  contenido_intimo: [
+    '✋ Reporta inmediatamente a la plataforma',
+    '📸 Haz capturas como evidencia',
+    '❌ No intentes que borren directamente (denuncia oficial)',
+    '🚨 Contacta a "Control + Suprimir" para eliminar contenido de internet',
+    '👨‍👩‍👧 Cuenta a un adulto de confianza',
+    '📞 Denuncia a la Policía Nacional (091) o Guardia Civil (062)',
+    '⚖️ Es delito la difusión de imágenes íntimas sin consentimiento',
+    '🏢 Presenta denuncia en juzgado por vulneración de intimidad',
+    '🆘 Línea de ayuda: 024 (violencia de género)',
+    '💬 Busca apoyo psicológico si lo necesitas'
+  ],
+  manipulacion: [
+    '🚨 Reconoce patrones de control: presión, culpa, aislamiento',
+    '✋ Distancia te de esa persona',
+    '👨‍👩‍👧 Cuéntalo a gente de confianza',
+    '📱 No continúes conversaciones privadas',
+    '⚖️ Si hay amenaza, reporta a policía (091)',
+    '🏥 Busca apoyo psicológico o consejería',
+    '💪 Aprende sobre relaciones saludables',
+    '📞 Teléfono de la Esperanza: 717 003 717',
+    '🆘 Línea ANAR: 900 20 20 10 (para menores)',
+    '📚 Lee sobre manipulación emocional en guías de seguridad'
+  ],
+  peligro_grave: [
+    '🚨 LLAMA A EMERGENCIAS: 112 (INMEDIATAMENTE)',
+    '📍 Si estás en peligro, vete a lugar público o seguro',
+    '👨‍👩‍👧 Busca a un adulto o persona de confianza',
+    '📱 NO ignores señales de peligro real',
+    '💾 Guarda toda evidencia de seguimiento',
+    '⚖️ Presenta denuncia a Policía Nacional (091)',
+    '📞 Llama línea de protección de menores: 024',
+    '🏢 Considera orden de alejamiento si necesario',
+    '🛡️ Aumenta tu seguridad (cierra redes, cambia rutas)',
+    '💬 Habla con orientador, psicólogo o trabajador social'
+  ],
+  crisis: [
+    '💙 Tu vida TIENE VALOR, aunque ahora no lo veas',
+    '📞 LLAMA AHORA: Teléfono de la Esperanza 717 003 717',
+    '🆘 Si es urgente: 024 (violencia) o 112 (emergencias)',
+    '👨‍👩‍👧 Habla con alguien de confianza: padres, amigo, profesor',
+    '🏥 Acude a urgencias si sientes impulsos de hacerte daño',
+    '💬 Busca apoyo profesional: psicólogo, consejero',
+    '🌍 Síguenos en redes de organizaciones de apoyo',
+    '📖 Lee historias de gente que superó momentos así',
+    '🎯 Haz una lista de gente que te quiere',
+    '⏰ Espera 24h antes de tomar decisiones radicales'
+  ],
+  dudas_legales: [
+    '✅ Sí, la mayoría de acoso online es DELITO',
+    '⚖️ Puedes denunciar en comisaría, juzgado u online',
+    '📱 Las plataformas deben reportar a la policía',
+    '🏢 Guarda evidencia: capturas, URLs, timestamps',
+    '📞 Llamadas: Policía (091), Guardia Civil (062)',
+    '💻 Plataformas tienen botones "Reportar" en cada publicación',
+    '🔐 Privacidad: cambia a "Solo amigos" en redes',
+    '🛡️ Contraseña: usa 12+ caracteres, 2FA en todo',
+    '❌ Nunca compartas contraseña, ni de "prueba"',
+    '📚 Consulta guía de "Netiqueta y Ciberdelito" en INCIBE.es'
+  ]
+};
+
+const laws = {
+  amenazas: [
+    '<strong>Art. 169 CP:</strong> Amenazas (hasta 1 año cárcel)',
+    '<strong>Art. 243 CP:</strong> Chantaje y extorsión (hasta 4 años)',
+    '<strong>Art. 499 CP:</strong> Delito de coacciones (presión para obligar)',
+    '<strong>Ley Orgánica 1/2015:</strong> Protección de datos, suplantación de identidad'
+  ],
+  acoso: [
+    '<strong>Art. 172 ter CP:</strong> Acoso persistente (hasta 2 años)',
+    '<strong>Art. 173 CP:</strong> Trato degradante (hasta 1 año)',
+    '<strong>LO 3/2018 (Ley de Convivencia Escolar):</strong> Ciberbullying en menores',
+    '<strong>Art. 197 CP:</strong> Violación de intimidad'
+  ],
+  hackeo: [
+    '<strong>Art. 197 CP:</strong> Acceso no autorizado a sistemas (hasta 3 años)',
+    '<strong>Art. 248 CP:</strong> Suplantación de identidad (hasta 3 años)',
+    '<strong>Art. 278 CP:</strong> Robo de datos personales (hasta 5 años)',
+    '<strong>RGPD (Reglamento EU 2016/679):</strong> Protección de datos'
+  ],
+  grooming: [
+    '<strong>Art. 183 bis CP:</strong> Corrupción de menores por internet (hasta 3 años)',
+    '<strong>Art. 182 CP:</strong> Si hay explotación sexual (hasta 4 años)',
+    '<strong>Art. 188 CP:</strong> Producción de pornografía infantil (hasta 5 años)',
+    '<strong>Protocolo Internacional:</strong> Crímenes contra menores'
+  ],
+  contenido_intimo: [
+    '<strong>Art. 197 bis CP:</strong> Divulgación de imágenes íntimas (hasta 1 año)',
+    '<strong>Art. 248 CP:</strong> Suplantación y mal uso de imagen',
+    '<strong>Art. 185 CP:</strong> Producción de pornografía (hasta 5 años)',
+    '<strong>Ley Orgánica 5/2010:</strong> Derecho al honor, intimidad y propia imagen'
+  ],
+  manipulacion: [
+    '<strong>Art. 172 ter CP:</strong> Acoso psicológico reiterado',
+    '<strong>Art. 173 CP:</strong> Trato degradante y psicológico',
+    '<strong>Art. 499 CP:</strong> Coacciones y limitación de libertad',
+    '<strong>Protocolo de relaciones abusivas:</strong> Violencia psicológica'
+  ],
+  peligro_grave: [
+    '<strong>Art. 163 CP:</strong> Amenaza de muerte o lesiones graves',
+    '<strong>Art. 169 CP:</strong> Amenazas simples',
+    '<strong>Artículos 139-145 CP:</strong> Delitos de persecución y acoso',
+    '<strong>Ley de Protección de Menores:</strong> Medidas de protección'
+  ],
+  crisis: [
+    '<strong>Ley 3/1991:</strong> Protección de derechos del menor',
+    '<strong>Servicios de emergencia (112):</strong> Disponibles 24/7',
+    '<strong>Red de psicólogos escolares:</strong> Gratuito en colegios',
+    '<strong>Teléfono del Suicidio:</strong> 717 003 717 (disponible siempre)'
+  ],
+  dudas_legales: [
+    '<strong>Código Penal Español (CP):</strong> Todos los delitos de internet',
+    '<strong>Ley de Protección de Datos (RGPD):</strong> Para hackeos y datos',
+    '<strong>Ley de Servicios de la Sociedad de la Información:</strong> Responsabilidad plataformas',
+    '<strong>INCIBE.es:</strong> Instituto Nacional de Ciberseguridad (guías gratis)'
+  ]
+};
+
+function detectProblemCategory(text) {
+  const lowerText = text.toLowerCase();
+  
+  for (const [key, category] of Object.entries(problemCategories)) {
+    for (const keyword of category.keywords) {
+      if (lowerText.includes(keyword)) {
+        return key;
+      }
+    }
+  }
+  
+  return null;
+}
+
+function formatResponse(category) {
+  if (!category) return null;
+  
+  const categoryData = problemCategories[category];
+  const categoryTitle = categoryData.title;
+  const riskLevel = categoryData.risk;
+  const solutionsList = solutions[category] || [];
+  const lawsList = laws[category] || [];
+  
+  let isCritical = riskLevel === 'critical';
+  let isCrisis = category === 'crisis';
+  
+  return {
+    title: categoryTitle,
+    risk: riskLevel,
+    solutions: solutionsList,
+    laws: lawsList,
+    isCritical,
+    isCrisis
+  };
+}
+
+function sendMessage() {
+  const input = document.getElementById("input");
+  let text = input.value.trim();
+  if (text === "") return;
+
+  const chat = document.getElementById("chat");
+  const timestamp = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+
+  // User message
+  const userMsg = document.createElement("div");
+  userMsg.className = "message user";
+  userMsg.innerHTML = `<div class="timestamp">${timestamp}</div><strong>Tú:</strong> ${text}`;
+  chat.appendChild(userMsg);
+
+  // Detect problem and generate response
+  const category = detectProblemCategory(text);
+  const response = formatResponse(category);
+
+  // Bot response
+  const botMsg = document.createElement("div");
+  botMsg.className = "message bot";
+  
+  let botContent = `<div class="timestamp">${timestamp}</div>`;
+  botContent += `<div class="bot-info">🤖 Asistente de Seguridad Digital</div>`;
+
+  if (!response) {
+    botContent += `<div class="bot-text">
+      <p>Entiendo tu consulta. Algunos temas en los que puedo ayudarte:</p>
+      <ul class="solution-list">
+        <li><strong>Amenazas y extorsión:</strong> Chantaje, amenazas de daño</li>
+        <li><strong>Acoso digital:</strong> Insultos, burlas en redes</li>
+        <li><strong>Robo o hackeo:</strong> Cuenta comprometida</li>
+        <li><strong>Grooming:</strong> Adulto comportándose de forma incómoda</li>
+        <li><strong>Contenido íntimo:</strong> Fotos compartidas sin permiso</li>
+        <li><strong>Manipulación:</strong> Presión y control emocional</li>
+        <li><strong>Peligro grave:</strong> Amenaza a tu seguridad física</li>
+        <li><strong>Crisis emocional:</strong> Sentimientos de desesperación</li>
+        <li><strong>Dudas legales:</strong> Leyes y cómo denunciar</li>
+      </ul>
+      <p style="margin-top: 10px; color: #666; font-size: 12px;">
+        💡 Cuéntame más detalles sobre lo que te está pasando para poder ayudarte mejor.
+      </p>
+    </div>`;
+  } else {
+    // Crisis or critical responses
+    if (response.isCrisis) {
+      botContent += `<div class="crisis-alert">
+        <strong>⚠️ CRISIS EMOCIONAL - AYUDA INMEDIATA DISPONIBLE</strong>
+        <p style="margin-top: 8px;">Si tienes ideas de hacerte daño, llama AHORA:</p>
+        <p><strong>📞 Teléfono de la Esperanza: 717 003 717</strong> (24/7, gratuito, confidencial)</p>
+        <p><strong>📞 Línea ANAR: 900 20 20 10</strong> (para menores)</p>
+        <p><strong>🚨 Emergencias: 112</strong></p>
+      </div>`;
+    } else if (response.isCritical) {
+      botContent += `<div class="crisis-alert">
+        <strong>🚨 PELIGRO GRAVE DETECTADO</strong>
+        <p style="margin-top: 8px;"><strong>Si estás en peligro inmediato, LLAMA AHORA a Emergencias: 112</strong></p>
+      </div>`;
+    }
+
+    // Category info
+    botContent += `<div class="category-tag">📋 ${response.title}</div>`;
+
+    // Solutions section
+    botContent += `<div class="bot-text"><strong>✅ QUÉ PUEDES HACER:</strong></div>`;
+    botContent += `<ul class="solution-list">`;
+    response.solutions.forEach(solution => {
+      botContent += `<li>${solution}</li>`;
+    });
+    botContent += `</ul>`;
+
+    // Legal section
+    botContent += `<div class="legal-section">
+      <strong>⚖️ MARCO LEGAL - DERECHOS Y DELITOS:</strong>
+      <ul style="margin-left: 15px; margin-top: 8px;">`;
+    response.laws.forEach(law => {
+      botContent += `<li>${law}</li>`;
+    });
+    botContent += `</ul></div>`;
+
+    // Risk level indicator
+    botContent += `<div style="margin-top: 10px; padding: 8px; background: #f0f0f0; border-radius: 4px; font-size: 12px;">
+      <strong>Nivel de riesgo:</strong> 
+      ${response.risk === 'critical' ? '🔴 CRÍTICO - Requiere acción inmediata' : 
+        response.risk === 'high' ? '🟠 ALTO - Debes actuar pronto' : 
+        response.risk === 'medium' ? '🟡 MEDIO - Busca apoyo' : 
+        '🟢 BAJO - Información general'}
+    </div>`;
+
+    // Always include support resources
+    botContent += `<div style="margin-top: 10px; padding: 8px; background: #e8f5e9; border-radius: 4px; font-size: 12px; border-left: 3px solid #4caf50;">
+      <strong>💙 Recuerda:</strong> No estás solo. Habla con alguien de confianza: padres, profesor, orientador o psicólogo.
+    </div>`;
+  }
+
+  botMsg.innerHTML = botContent;
+  chat.appendChild(botMsg);
+
+  input.value = "";
+  chat.scrollTop = chat.scrollHeight;
+}
+
+// Event listeners
+document.getElementById("sendBtn").addEventListener("click", sendMessage);
+document.getElementById("input").addEventListener("keypress", (e) => {
+  if (e.key === "Enter") sendMessage();
+});
+
+// Welcome message
+window.addEventListener("load", () => {
+  const chat = document.getElementById("chat");
+  const welcomeMsg = document.createElement("div");
+  welcomeMsg.className = "message bot";
+  welcomeMsg.innerHTML = `
+    <div class="bot-info">🤖 Asistente de Seguridad Digital</div>
+    <div class="bot-text">
+      <strong>¡Bienvenido/a al Chat Seguro!</strong>
+      <p>Soy tu asistente de confianza para problemas de violencia digital. Puedo ayudarte con:</p>
+      <ul class="solution-list">
+        <li>💬 Amenazas, extorsión y chantaje</li>
+        <li>😢 Acoso digital y ciberbullying</li>
+        <li>🔓 Hackeo y robo de cuenta</li>
+        <li>⚠️ Grooming (adultos engañando menores)</li>
+        <li>📷 Difusión de contenido íntimo</li>
+        <li>🎯 Manipulación y presión</li>
+        <li>🆘 Situaciones de peligro grave</li>
+        <li>💙 Crisis emocional</li>
+        <li>⚖️ Dudas legales y ayuda</li>
+      </ul>
+      <p><strong>¿Qué te está pasando? Cuéntame y te ayudaré. 🛡️</strong></p>
+    </div>
+  `;
+  chat.appendChild(welcomeMsg);
+});
+</script>
+
+</body>
+</html>
